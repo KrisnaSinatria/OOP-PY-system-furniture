@@ -47,14 +47,86 @@ untuk memisahkan objek domain, query SQL, dan aturan bisnis.
 
 ## Rancangan class dan hubungan
 
-Belum ditetapkan. Lengkapi tabel ini setelah rancangan disepakati.
+Diagram berikut merupakan rancangan tujuh class utama POS furniture, belum implementasi kode.
+Aplikasi digunakan oleh satu operator tanpa login atau autentikasi.
 
-| Class | Tanggung jawab | Hubungan dengan class lain |
-| --- | --- | --- |
-| FurnitureError | Exception dasar aplikasi | Turunan Exception |
+```mermaid
+classDiagram
+    direction TB
 
-Aplikasi akhir harus memiliki minimal empat class serta encapsulation dengan
-property, inheritance, overriding, dan abstraksi menggunakan ABC/abstractmethod.
+    class Furniture {
+        -str kode
+        -str nama
+        -str kategori
+        -int harga
+        +ubah_detail(nama, kategori, harga)
+    }
+
+    class Inventory {
+        -int stok
+        +tambah_stok(jumlah)
+        +kurangi_stok(jumlah, alasan)
+    }
+
+    class Penjualan {
+        -str nomor
+        -datetime tanggal
+        -str status
+        +tambah_item(furniture, jumlah)
+        +ubah_jumlah(kode, jumlah)
+        +hapus_item(kode)
+        +hitung_total() int
+        +selesaikan(pembayaran)
+    }
+
+    class ItemPenjualan {
+        -str kode_furniture
+        -str nama_furniture
+        -int harga_satuan
+        -int jumlah
+        +ubah_jumlah(jumlah)
+        +subtotal() int
+    }
+
+    class Pembayaran {
+        <<abstract>>
+        #int nominal
+        +proses(total)* int
+    }
+
+    class PembayaranTunai {
+        +proses(total) int
+    }
+
+    class PembayaranTransfer {
+        -str referensi
+        +proses(total) int
+    }
+
+    Furniture "1" -- "1" Inventory : memiliki
+    Penjualan "1" *-- "0..*" ItemPenjualan : berisi
+    ItemPenjualan "0..*" --> "1" Furniture : mengacu pada
+    Penjualan "1" -- "0..1" Pembayaran : menggunakan
+
+    Pembayaran <|-- PembayaranTunai
+    Pembayaran <|-- PembayaranTransfer
+```
+
+- `Furniture`: identitas dan harga produk.
+- `Inventory`: stok produk, penambahan stok, dan pengurangan karena penjualan atau kerusakan.
+- `Penjualan`: keranjang, total belanja, dan penyelesaian transaksi.
+- `ItemPenjualan`: jumlah barang serta salinan nama dan harga pada transaksi.
+- `Pembayaran`: abstract base class untuk kontrak pemrosesan pembayaran.
+- `PembayaranTunai`: memvalidasi nominal dan menghitung kembalian.
+- `PembayaranTransfer`: memvalidasi nominal dan referensi; dana masuk dikonfirmasi manual oleh kasir.
+
+Penjualan draft boleh kosong. Saat selesai, penjualan wajib memiliki minimal satu
+item dan satu pembayaran. Stok dikurangi saat checkout berhasil.
+
+Tanda `-` menunjukkan private, `#` protected, dan `+` publik. Tanda `*` pada
+`proses()` menunjukkan abstract method. Implementasi Python akan menggunakan
+property untuk akses atribut, ABC/abstractmethod untuk abstraksi, serta overriding
+pada kedua turunan pembayaran.
 
 ## Struktur database
 
@@ -65,7 +137,6 @@ dan relasi setelah skema dirancang. Semua input SQL harus memakai parameterized 
 
 Menu awal tersedia. CRUD dan fitur studi kasus belum diimplementasikan.
 Tambahkan tangkapan layar fitur setelah pengembangan.
-
 
 ## Alur kontribusi GitHub
 
@@ -81,8 +152,3 @@ git switch -c krisna-dev
 Branch anggota lain dibuat menggunakan nama masing-masing. Commit awal dan
 branch anggota belum dibuat pada boilerplate ini. Jangan commit password,
 virtual environment, atau database lokal.
-
-## Target pengumpulan
-
-Link repository dikumpulkan satu anggota melalui Online text LMS paling lambat
-25 Desember 2026 pukul 23.59 WITA. Ujian: 28 Desember 2026.
