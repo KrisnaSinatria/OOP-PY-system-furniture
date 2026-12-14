@@ -81,18 +81,20 @@ Harga dan nominal dimasukkan sebagai bilangan bulat rupiah tanpa titik/koma.
 ├── ui_penjualan.py         # TUI keranjang, pembayaran, struk, riwayat
 ├── requirements.txt
 ├── .gitignore
-├── data/
-│   ├── .gitkeep
-│   └── furniture.db         # Otomatis dibuat, tidak masuk Git
-├── docs/screenshots/        # Cuplikan output Rich
-└── tests/                   # Pengujian model, database, dan terminal
+├── main.py
+├── database.py
+├── exceptions.py
+└── data/
+    └── .gitkeep
 ```
 
-Alur pemanggilan: `main → ui → service → repository → SQLite`.
-Service menggunakan objek dari `models.py`. Model dan repository tidak mencetak
-ke layar. Repository tidak melakukan commit sendiri; transaksi diatur service.
+`models.py`, `repository.py`, dan `service.py` akan ditambahkan saat pengembangan
+untuk memisahkan objek domain, query SQL, dan aturan bisnis.
 
-## Rancangan tujuh class utama
+## Rancangan class dan hubungan
+
+Diagram berikut merupakan rancangan tujuh class utama POS furniture, belum implementasi kode.
+Aplikasi digunakan oleh satu operator tanpa login atau autentikasi.
 
 ```mermaid
 classDiagram
@@ -103,21 +105,18 @@ classDiagram
         -str nama
         -str kategori
         -int harga
-        -bool aktif
         +ubah_detail(nama, kategori, harga)
-        +nonaktifkan()
-        +aktifkan()
     }
+
     class Inventory {
-        -str kode_furniture
         -int stok
         +tambah_stok(jumlah)
         +kurangi_stok(jumlah, alasan)
     }
+
     class Penjualan {
         -str nomor
-        -str tanggal
-        -list items
+        -datetime tanggal
         -str status
         +tambah_item(furniture, jumlah)
         +ubah_jumlah(kode, jumlah)
@@ -125,6 +124,7 @@ classDiagram
         +hitung_total() int
         +selesaikan(pembayaran)
     }
+
     class ItemPenjualan {
         -str kode_furniture
         -str nama_furniture
@@ -133,14 +133,17 @@ classDiagram
         +ubah_jumlah(jumlah)
         +subtotal() int
     }
+
     class Pembayaran {
         <<abstract>>
         #int nominal
         +proses(total)* int
     }
+
     class PembayaranTunai {
         +proses(total) int
     }
+
     class PembayaranTransfer {
         -str referensi
         +proses(total) int
@@ -150,118 +153,37 @@ classDiagram
     Penjualan "1" *-- "0..*" ItemPenjualan : berisi
     ItemPenjualan "0..*" --> "1" Furniture : mengacu pada
     Penjualan "1" -- "0..1" Pembayaran : menggunakan
+
     Pembayaran <|-- PembayaranTunai
     Pembayaran <|-- PembayaranTransfer
 ```
 
-Penjualan draft boleh kosong; penjualan lunas memiliki minimal satu item dan satu
-pembayaran. Pembayaran disimpan bersama data penjualan, bukan di tabel terpisah.
+- `Furniture`: identitas dan harga produk.
+- `Inventory`: stok produk, penambahan stok, dan pengurangan karena penjualan atau kerusakan.
+- `Penjualan`: keranjang, total belanja, dan penyelesaian transaksi.
+- `ItemPenjualan`: jumlah barang serta salinan nama dan harga pada transaksi.
+- `Pembayaran`: abstract base class untuk kontrak pemrosesan pembayaran.
+- `PembayaranTunai`: memvalidasi nominal dan menghitung kembalian.
+- `PembayaranTransfer`: memvalidasi nominal dan referensi; dana masuk dikonfirmasi manual oleh kasir.
 
-| Class utama | Tanggung jawab |
-| --- | --- |
-| Furniture | Identitas produk, validasi nama/kategori/harga, status aktif |
-| Inventory | Menjaga stok dan memvalidasi penambahan/pengurangan |
-| Penjualan | Mengelola keranjang, total, dan status draft/lunas |
-| ItemPenjualan | Menyimpan snapshot barang, harga, jumlah, dan subtotal |
-| Pembayaran | Kontrak abstrak metode pembayaran |
-| PembayaranTunai | Memvalidasi nominal tunai dan menghitung kembalian |
-| PembayaranTransfer | Memvalidasi nominal transfer dan referensi |
+Penjualan draft boleh kosong. Saat selesai, penjualan wajib memiliki minimal satu
+item dan satu pembayaran. Stok dikurangi saat checkout berhasil.
 
-Class pendukung di luar diagram domain: `POSService`, `FurnitureRepository`,
-`InventoryRepository`, `PenjualanRepository`, serta custom exception.
-Mutasi stok disimpan sebagai record dictionary; tidak ada class domain tambahan.
+Tanda `-` menunjukkan private, `#` protected, dan `+` publik. Tanda `*` pada
+`proses()` menunjukkan abstract method. Implementasi Python akan menggunakan
+property untuk akses atribut, ABC/abstractmethod untuk abstraksi, serta overriding
+pada kedua turunan pembayaran.
 
-### Penerapan OOP
+## Struktur database
 
-- **Encapsulation:** atribut private `__harga`, `__stok`, dan lainnya;
-  `@property` serta `@harga.setter` pada Furniture. Stok hanya dibaca melalui
-  property dan diubah melalui method yang tervalidasi.
-- **Inheritance:** PembayaranTunai dan PembayaranTransfer mewarisi Pembayaran.
-- **Polymorphism:** checkout memanggil `pembayaran.proses(total)` dengan perilaku
-  sesuai jenis pembayaran, tanpa percabangan jenis pembayaran di service.
-- **Abstraction:** Pembayaran menggunakan ABC dan `@abstractmethod` untuk
-  `proses()` serta property `metode`. Atribut `_nominal` bersifat protected.
+Belum ada tabel. Tambahkan dokumentasi kolom, tipe data, primary key, foreign key,
+dan relasi setelah skema dirancang. Semua input SQL harus memakai parameterized query.
 
-Custom exception meliputi `FurnitureError`, `ValidasiError`,
-`BarangTidakDitemukanError`, `KodeDuplikatError`, `StokTidakCukupError`,
-`PembayaranTidakValidError`, `PenyimpananError`, dan `InputDibatalkanError`.
-Kesalahan SQLite dibungkus menjadi PenyimpananError; kode duplikat memiliki
-exception tersendiri. TUI menangkap FurnitureError dan menampilkan pesan.
+## Fitur dan tangkapan layar
 
-## Struktur basis data
+Menu awal tersedia. CRUD dan fitur studi kasus belum diimplementasikan.
+Tambahkan tangkapan layar fitur setelah pengembangan.
 
-| Tabel | Kolom utama dan hubungan |
-| --- | --- |
-| furniture | `kode TEXT PK`, `nama TEXT`, `kategori TEXT`, `harga INTEGER > 0`, `aktif INTEGER (0/1)` |
-| inventory | `kode_furniture TEXT PK/FK → furniture.kode`, `stok INTEGER >= 0` |
-| penjualan | `nomor TEXT PK`, `tanggal TEXT ISO 8601`, `status TEXT`, `total INTEGER`, `metode TEXT`, `nominal INTEGER`, `kembalian INTEGER`, `referensi TEXT nullable` |
-| item_penjualan | `id INTEGER PK`, `nomor_penjualan TEXT FK`, `kode_furniture TEXT FK`, `nama_furniture TEXT`, `harga_satuan INTEGER`, `jumlah INTEGER` |
-| mutasi_stok | `id INTEGER PK`, `kode_furniture TEXT FK`, `tanggal TEXT`, `jenis TEXT`, `jumlah INTEGER`, `keterangan TEXT`, `nomor_penjualan TEXT FK nullable` |
-
-Jenis mutasi: MASUK, RUSAK, PENJUALAN. Jumlah selalu positif, jenis menentukan
-arah perubahan. PRAGMA foreign_keys diaktifkan pada setiap koneksi. Query data
-menggunakan placeholder `?`, bukan interpolasi input ke SQL. BEGIN IMMEDIATE
-mengunci penulisan sebelum pemeriksaan stok dalam operasi yang mengubah data.
-Definisi constraint dan indeks lengkap tersedia di `database.py`.
-
-## Cuplikan fitur
-
-Cuplikan berikut dirender dari output teks terminal Rich menggunakan data
-demonstrasi di database sementara; data tersebut tidak dimasukkan ke database pengguna.
-
-### Produk
-
-![Daftar produk furniture](docs/screenshots/produk.png)
-
-### Inventory dan riwayat stok
-
-![Inventory dan mutasi stok](docs/screenshots/inventory.png)
-
-### Struk penjualan
-
-![Struk transaksi tunai](docs/screenshots/penjualan.png)
-
-## Skenario tes manual pertama
-
-1. Menu Produk → Tambah: `K001`, `Kursi Kayu`, `Kursi`, harga `150000`.
-2. Menu Inventory → Tambah stok: `K001`, jumlah `5`, keterangan `Stok awal`, konfirmasi `y`.
-3. Menu Inventory → Barang rusak: `K001`, jumlah `1`, keterangan `Kaki patah`, konfirmasi `y`.
-4. Menu Penjualan → Tambah: `K001`, jumlah `2`. Total harus Rp300.000.
-5. Bayar tunai `350000`, konfirmasi `y`. Kembalian harus Rp50.000.
-6. Periksa inventory: tersisa `2`. Periksa riwayat: penjualan dan mutasi tercatat.
-7. Tutup dan buka aplikasi; produk, stok, dan transaksi tetap tersedia.
-8. Coba membeli melebihi stok atau membayar kurang; aplikasi harus menolak.
-
-Untuk tes transfer, masukkan nominal pas dan referensi, lalu jawab `n` pada
-konfirmasi dana masuk: transaksi belum disimpan dan stok tidak berkurang.
-
-## Pengujian otomatis
-
-```bash
-source .venv/Scripts/activate
-python -m unittest discover -s tests -v
-```
-
-Tes menggunakan direktori dan database sementara. Mencakup CRUD, query
-berparameter, validasi model, ABC/overriding, inventory, pembayaran, rollback
-checkout, harga historis, persistensi, dan alur terminal termasuk pembatalan.
-Tidak membutuhkan dependency pengujian tambahan.
-
-## Pembagian tugas kelompok
-
-Isi nama asli sesuai kesepakatan kelompok. Tabel ini adalah pembagian yang
-direncanakan, bukan bukti kontribusi yang sudah terjadi.
-
-| Anggota | Fokus rencana |
-| --- | --- |
-| Anggota 1 / kamu (isi nama) | Backend: model, database, repository, service, exception |
-| Anggota 2 (isi nama) | TUI produk dan inventory |
-| Anggota 3 (isi nama) | Menu utama, TUI penjualan, pembayaran, riwayat |
-| Bersama | Dokumentasi, pengujian integrasi, presentasi dan pemahaman OOP |
-
-Versi ini dibuat dengan bantuan Codex untuk uji coba menyeluruh. Setiap anggota
-tetap perlu memahami kode, mengerjakan kontribusi nyata pada branch sendiri,
-dan menggabungkannya lewat pull request sesuai ketentuan UAS.
 
 ## Alur kontribusi GitHub
 
@@ -273,11 +195,6 @@ git switch main
 git switch -c nama-anggota-dev
 ```
 
-Setiap anggota melakukan commit pekerjaannya sendiri dan membuka pull request.
-Jangan commit `.venv`, database lokal, cache, atau kredensial. Tidak ada commit
-atau push otomatis dari pembuatan versi uji ini.
-
-## Jadwal
-
-Link repository dikumpulkan satu anggota melalui Online text LMS paling lambat
-**25 Desember 2026 pukul 23.59 WITA**. Presentasi dan wawancara: **28 Desember 2026**.
+Branch anggota lain dibuat menggunakan nama masing-masing. Commit awal dan
+branch anggota belum dibuat pada boilerplate ini. Jangan commit password,
+virtual environment, atau database lokal.
