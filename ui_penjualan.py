@@ -38,8 +38,6 @@ def tampilkan_struk(detail, console):
     console.print('Metode:', detail['metode'])
     console.print('Diterima:', rupiah(detail['nominal']))
     console.print('Kembalian:', rupiah(detail['kembalian']))
-    if detail.get('referensi'):
-        console.print('Referensi:', detail['referensi'], markup=False)
 
 
 def _bayar(service, penjualan, console):
@@ -54,8 +52,7 @@ def _bayar(service, penjualan, console):
     if metode == '1':
         pembayaran = PembayaranTunai(nominal)
     else:
-        referensi = input_teks(console, 'Referensi transfer')
-        pembayaran = PembayaranTransfer(nominal, referensi)
+        pembayaran = PembayaranTransfer(nominal)
     kembalian = pembayaran.proses(penjualan.hitung_total())
     if metode == '2':
         console.print('Periksa dana masuk pada rekening toko. Aplikasi tidak terhubung ke bank.', style='yellow')
@@ -70,7 +67,6 @@ def _bayar(service, penjualan, console):
     detail = dict(nomor=penjualan.nomor, tanggal=penjualan.tanggal,
                   total=penjualan.hitung_total(), metode=pembayaran.metode,
                   nominal=pembayaran.nominal, kembalian=kembalian,
-                  referensi=getattr(pembayaran, 'referensi', None),
                   items=[dict(kode_furniture=i.kode_furniture, nama_furniture=i.nama_furniture,
                               harga_satuan=i.harga_satuan, jumlah=i.jumlah) for i in penjualan.items])
     console.print('Transaksi berhasil disimpan. Stok telah dikurangi.', style='green')

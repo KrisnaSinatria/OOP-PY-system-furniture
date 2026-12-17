@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS penjualan (
     kembalian INTEGER NOT NULL CHECK(kembalian = nominal - total),
     referensi TEXT,
     CHECK(metode != 'TRANSFER' OR
-          (nominal = total AND referensi IS NOT NULL AND length(trim(referensi)) > 0))
+          nominal = total)
 );
 CREATE TABLE IF NOT EXISTS item_penjualan (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -65,3 +65,52 @@ def buka_koneksi(path=DB_PATH):
 
 def siapkan_skema(conn):
     conn.executescript(SKEMA)
+    _migrasikan_transfer_tanpa_referensi(conn)
+
+
+def _migrasikan_transfer_tanpa_referensi(conn):
+    """Longgarkan constraint lama tanpa membuang transaksi/referensi historis."""
+    definisi = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'penjualan'"
+    ).fetchone()[0]
+    if 'referensi is not null' not in definisi.lower():
+        return
+
+    # SQLite memerlukan rebuild tabel untuk mengubah CHECK constraint.
+    # Nonaktifkan FK di luar transaksi; aktifkan kembali setelah commit/rollback.
+    foreign_keys = conn.execute('PRAGMA foreign_keys').fetchone()[0]
+    conn.execute('PRAGMA foreign_keys = OFF')
+    try:
+        with conn:
+            conn.execute('BEGIN IMMEDIATE')
+            objek_tambahan = conn.execute(
+                "SELECT sql FROM sqlite_master WHERE tbl_name = 'penjualan' "
+                "AND type IN ('index', 'trigger') AND sql IS NOT NULL"
+            ).fetchall()
+            conn.execute("""
+                CREATE TABLE penjualan_migrasi (
+                    nomor TEXT PRIMARY KEY,
+                    tanggal TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK(status = 'LUNAS'),
+                    total INTEGER NOT NULL CHECK(total > 0),
+                    metode TEXT NOT NULL CHECK(metode IN ('TUNAI', 'TRANSFER')),
+                    nominal INTEGER NOT NULL CHECK(nominal >= total),
+                    kembalian INTEGER NOT NULL CHECK(kembalian = nominal - total),
+                    referensi TEXT,
+                    CHECK(metode != 'TRANSFER' OR nominal = total)
+                )
+            """)
+            conn.execute(
+                'INSERT INTO penjualan_migrasi '
+                '(nomor, tanggal, status, total, metode, nominal, kembalian, referensi) '
+                'SELECT nomor, tanggal, status, total, metode, nominal, kembalian, referensi '
+                'FROM penjualan'
+            )
+            conn.execute('DROP TABLE penjualan')
+            conn.execute('ALTER TABLE penjualan_migrasi RENAME TO penjualan')
+            for objek in objek_tambahan:
+                conn.execute(objek[0])
+            if conn.execute('PRAGMA foreign_key_check').fetchone() is not None:
+                raise sqlite3.IntegrityError('Relasi database tidak valid; migrasi dibatalkan.')
+    finally:
+        conn.execute('PRAGMA foreign_keys = ON' if foreign_keys else 'PRAGMA foreign_keys = OFF')

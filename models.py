@@ -242,20 +242,9 @@ class PembayaranTunai(Pembayaran):
 
 
 class PembayaranTransfer(Pembayaran):
-    def __init__(self, nominal, referensi):
-        super().__init__(nominal)
-        try:
-            self.__referensi = teks(referensi, 'Referensi transfer', 100)
-        except ValidasiError as error:
-            raise PembayaranTidakValidError(str(error)) from error
-
     @property
     def metode(self):
         return 'TRANSFER'
-
-    @property
-    def referensi(self):
-        return self.__referensi
 
     def proses(self, total):
         bilangan(total, 'Total')

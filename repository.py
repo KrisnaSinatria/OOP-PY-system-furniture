@@ -96,11 +96,10 @@ class PenjualanRepository:
     def simpan(self, penjualan, pembayaran, kembalian):
         self._koneksi.execute(
             'INSERT INTO penjualan '
-            '(nomor, tanggal, status, total, metode, nominal, kembalian, referensi) '
-            'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            '(nomor, tanggal, status, total, metode, nominal, kembalian) '
+            'VALUES (?, ?, ?, ?, ?, ?, ?)',
             (penjualan.nomor, penjualan.tanggal, 'LUNAS', penjualan.hitung_total(),
-             pembayaran.metode, pembayaran.nominal, kembalian,
-             getattr(pembayaran, 'referensi', None)))
+             pembayaran.metode, pembayaran.nominal, kembalian))
         self._koneksi.executemany(
             'INSERT INTO item_penjualan '
             '(nomor_penjualan, kode_furniture, nama_furniture, harga_satuan, jumlah) '
