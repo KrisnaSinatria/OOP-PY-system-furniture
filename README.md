@@ -59,7 +59,7 @@ Harga dan nominal dimasukkan sebagai bilangan bulat rupiah tanpa titik/koma.
 - Nama dan harga item disalin saat ditambahkan ke keranjang. Perubahan produk
   tidak mengubah item yang sudah ada ataupun transaksi lama.
 - Tunai: nominal minimal sebesar total; aplikasi menghitung kembalian.
-- Transfer: nominal harus pas dan referensi wajib diisi. Kasir memeriksa dana
+- Transfer: nominal harus pas, Kasir memeriksa dana
   masuk di rekening toko, kemudian mengonfirmasi melalui terminal.
   Aplikasi tidak memverifikasi transfer melalui API bank.
 - Checkout menyimpan penjualan dan item, memperbarui stok, serta mencatat mutasi
