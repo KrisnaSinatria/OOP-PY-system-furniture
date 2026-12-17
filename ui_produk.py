@@ -38,20 +38,19 @@ def input_angka(console, label, default=None):
             console.print('Masukkan bilangan bulat positif tanpa titik/koma. /b untuk batal.', style='yellow')
 
 
-def tampilkan_produk(service, console, termasuk_nonaktif=False):
-    products = service.daftar_furniture(termasuk_nonaktif)
+def tampilkan_produk(service, console):
+    products = service.daftar_furniture()
     if not products:
         console.print('Belum ada produk yang dapat ditampilkan.', style='yellow')
         return
     stocks = {row['kode']: row['stok'] for row in service.lihat_stok()}
     table = Table(title='Daftar Furniture')
-    for name in ['Kode', 'Nama', 'Kategori', 'Harga', 'Stok', 'Status']:
+    for name in ['Kode', 'Nama', 'Kategori', 'Harga', 'Stok']:
         table.add_column(name, justify='right' if name in ('Harga', 'Stok') else 'left')
     for item in products:
         # Seluruh data pengguna diperlakukan sebagai teks, bukan markup Rich.
         table.add_row(Text(item.kode), Text(item.nama), Text(item.kategori),
-                      rupiah(item.harga), str(stocks[item.kode]),
-                      'Aktif' if item.aktif else 'Nonaktif')
+                      rupiah(item.harga), str(stocks[item.kode]))
     console.print(table)
 
 
@@ -59,14 +58,14 @@ def menu_produk(service, console):
     while True:
         console.print(Panel(
             '1. Lihat semua produk\n2. Tambah produk\n3. Ubah produk\n'
-            '4. Hapus permanen\n5. Nonaktifkan produk\n6. Aktifkan produk\n0. Kembali',
+            '4. Hapus produk\n0. Kembali',
             title='Kelola Produk', border_style='cyan'))
-        pilihan = Prompt.ask('Pilih', choices=['1', '2', '3', '4', '5', '6', '0'], console=console)
+        pilihan = Prompt.ask('Pilih', choices=['1', '2', '3', '4', '0'], console=console)
         if pilihan == '0':
             return
         try:
             if pilihan == '1':
-                tampilkan_produk(service, console, termasuk_nonaktif=True)
+                tampilkan_produk(service, console)
                 continue
             console.print('Ketik /b pada formulir untuk batal.', style='dim')
             kode = input_teks(console, 'Kode produk')
@@ -86,15 +85,8 @@ def menu_produk(service, console):
             elif pilihan == '4':
                 item = service.cari_furniture(kode)
                 console.print('Produk akan dihapus:', item.kode, item.nama, markup=False)
-                if Confirm.ask('Hapus permanen? Hanya produk tanpa stok dan riwayat', default=False, console=console):
+                if Confirm.ask('Hapus produk ini?', default=False, console=console):
                     service.hapus_furniture(kode)
                     console.print('Produk dihapus.', style='green')
-            elif pilihan == '5':
-                if Confirm.ask('Nonaktifkan produk ini?', default=False, console=console):
-                    service.nonaktifkan_furniture(kode)
-                    console.print('Produk dinonaktifkan. Riwayat tetap tersimpan.', style='green')
-            elif pilihan == '6':
-                service.aktifkan_furniture(kode)
-                console.print('Produk diaktifkan.', style='green')
         except FurnitureError as error:
             tampilkan_error(console, error)
