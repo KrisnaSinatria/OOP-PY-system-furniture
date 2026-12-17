@@ -27,12 +27,11 @@ def bilangan(nilai, label, minimum=1):
 
 
 class Furniture:
-    def __init__(self, kode, nama, kategori, harga, aktif=True):
+    def __init__(self, kode, nama, kategori, harga):
         self.__kode = teks(kode, 'Kode', 30).upper()
         self.nama = nama
         self.kategori = kategori
         self.harga = harga
-        self.__aktif = bool(aktif)
 
     @property
     def kode(self):
@@ -62,9 +61,6 @@ class Furniture:
     def harga(self, nilai):
         self.__harga = bilangan(nilai, 'Harga')
 
-    @property
-    def aktif(self):
-        return self.__aktif
 
     def ubah_detail(self, nama, kategori, harga):
         # Validasi seluruh nilai sebelum mengubah objek.
@@ -72,12 +68,6 @@ class Furniture:
         kategori = teks(kategori, 'Kategori', 100)
         harga = bilangan(harga, 'Harga')
         self.nama, self.kategori, self.harga = nama, kategori, harga
-
-    def nonaktifkan(self):
-        self.__aktif = False
-
-    def aktifkan(self):
-        self.__aktif = True
 
 
 class Inventory:
@@ -178,8 +168,6 @@ class Penjualan:
     def tambah_item(self, furniture, jumlah):
         self.pastikan_draft()
         jumlah = bilangan(jumlah, 'Jumlah')
-        if not furniture.aktif:
-            raise ValidasiError('Produk nonaktif tidak dapat dijual.')
         for item in self.__items:
             if item.kode_furniture == furniture.kode:
                 self.ubah_jumlah(furniture.kode, item.jumlah + jumlah)

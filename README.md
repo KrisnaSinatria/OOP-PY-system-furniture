@@ -38,7 +38,7 @@ Waktu transaksi disimpan dengan zona WITA (`+08:00`).
 
 | Menu | Fitur |
 | --- | --- |
-| Kelola produk | Tambah, lihat, ubah, hapus permanen, nonaktifkan, dan aktifkan produk |
+| Kelola produk | Tambah, lihat, ubah, dan hapus produk |
 | Inventory | Lihat stok, stok masuk, barang rusak, riwayat seluruh stok/per produk |
 | Transaksi penjualan | Lihat produk, tambah item, ubah jumlah, hapus item, tunai/transfer, struk |
 | Riwayat penjualan | Daftar transaksi lunas dan detail struk |
@@ -53,8 +53,10 @@ Harga dan nominal dimasukkan sebagai bilangan bulat rupiah tanpa titik/koma.
 - Kode produk unik, diubah menjadi huruf kapital, dan tidak dapat diganti.
 - Produk baru memiliki stok nol. Tambahkan stok melalui menu Inventory.
 - Jumlah harus positif; stok tidak boleh negatif. Setiap perubahan stok dicatat.
-- Produk dapat dihapus permanen hanya jika stok nol dan belum memiliki riwayat.
-  Produk dengan stok atau riwayat dapat dinonaktifkan, lalu diaktifkan kembali.
+- Hapus produk menghapus baris pada `furniture` dan `inventory`, termasuk jika stok masih ada.
+  Penjualan, item penjualan, dan mutasi stok tetap tersimpan. Kode produk pada
+  riwayat adalah snapshot teks, bukan foreign key ke tabel furniture.
+  Nama dan harga di struk lama tidak berubah; riwayat stok per kode tetap dapat dibaca.
 - Keranjang tidak mengurangi atau mereservasi stok. Stok diperiksa kembali saat checkout.
 - Nama dan harga item disalin saat ditambahkan ke keranjang. Perubahan produk
   tidak mengubah item yang sudah ada ataupun transaksi lama.
@@ -198,3 +200,10 @@ git switch -c nama-anggota-dev
 Branch anggota lain dibuat menggunakan nama masing-masing. Commit awal dan
 branch anggota belum dibuat pada boilerplate ini. Jangan commit password,
 virtual environment, atau database lokal.
+
+Fitur status aktif/nonaktif produk sudah dihapus. Kolom `aktif` pada SQLite lama dipertahankan untuk kompatibilitas; aplikasi menampilkan semua produk tanpa memakainya.
+
+
+Penghapusan produk dan inventory dilakukan dalam satu transaksi database.
+Foreign key inventory ke furniture serta item/mutasi ke penjualan tetap berlaku.
+Database lama disesuaikan otomatis saat startup tanpa menghapus data riwayat.

@@ -13,35 +13,28 @@ class FurnitureRepository:
     def tambah(self, furniture):
         try:
             self._koneksi.execute(
-                'INSERT INTO furniture (kode, nama, kategori, harga, aktif) VALUES (?, ?, ?, ?, ?)',
-                (furniture.kode, furniture.nama, furniture.kategori, furniture.harga, int(furniture.aktif)))
+                'INSERT INTO furniture (kode, nama, kategori, harga) VALUES (?, ?, ?, ?)',
+                (furniture.kode, furniture.nama, furniture.kategori, furniture.harga))
         except sqlite3.IntegrityError as error:
             if self._koneksi.execute('SELECT 1 FROM furniture WHERE kode = ?', (furniture.kode,)).fetchone():
                 raise KodeDuplikatError(f'Kode {furniture.kode} sudah digunakan.') from error
             raise
 
-    def semua(self, termasuk_nonaktif=False):
+    def semua(self):
         rows = self._koneksi.execute(
-            'SELECT * FROM furniture WHERE aktif = 1 OR ? = 1 ORDER BY kode',
-            (int(termasuk_nonaktif),)).fetchall()
+            'SELECT kode, nama, kategori, harga FROM furniture ORDER BY kode').fetchall()
         return [Furniture(**dict(row)) for row in rows]
 
     def cari(self, kode):
-        row = self._koneksi.execute('SELECT * FROM furniture WHERE kode = ?', (kode,)).fetchone()
+        row = self._koneksi.execute('SELECT kode, nama, kategori, harga FROM furniture WHERE kode = ?', (kode,)).fetchone()
         if row is None:
             raise BarangTidakDitemukanError(f'Produk {kode} tidak ditemukan.')
         return Furniture(**dict(row))
 
     def ubah(self, furniture):
         self._koneksi.execute(
-            'UPDATE furniture SET nama = ?, kategori = ?, harga = ?, aktif = ? WHERE kode = ?',
-            (furniture.nama, furniture.kategori, furniture.harga, int(furniture.aktif), furniture.kode))
-
-    def memiliki_riwayat(self, kode):
-        return self._koneksi.execute(
-            'SELECT 1 FROM mutasi_stok WHERE kode_furniture = ? '
-            'UNION ALL SELECT 1 FROM item_penjualan WHERE kode_furniture = ? LIMIT 1',
-            (kode, kode)).fetchone() is not None
+            'UPDATE furniture SET nama = ?, kategori = ?, harga = ? WHERE kode = ?',
+            (furniture.nama, furniture.kategori, furniture.harga, furniture.kode))
 
     def hapus(self, kode):
         self._koneksi.execute('DELETE FROM furniture WHERE kode = ?', (kode,))
@@ -63,7 +56,7 @@ class InventoryRepository:
 
     def semua(self):
         rows = self._koneksi.execute(
-            'SELECT f.kode, f.nama, f.aktif, i.stok FROM inventory i '
+            'SELECT f.kode, f.nama, i.stok FROM inventory i '
             'JOIN furniture f ON f.kode = i.kode_furniture ORDER BY f.kode').fetchall()
         return [dict(row) for row in rows]
 
