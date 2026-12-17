@@ -15,11 +15,10 @@ def tampilkan_stok(service, console):
         console.print('Belum ada produk. Tambahkan produk terlebih dahulu.', style='yellow')
         return
     table = Table(title='Inventory Furniture')
-    for name in ['Kode', 'Nama', 'Stok', 'Status']:
+    for name in ['Kode', 'Nama', 'Stok']:
         table.add_column(name)
     for row in rows:
-        table.add_row(Text(row['kode']), Text(row['nama']), str(row['stok']),
-                      'Aktif' if row['aktif'] else 'Nonaktif')
+        table.add_row(Text(row['kode']), Text(row['nama']), str(row['stok']))
     console.print(table)
 
 
