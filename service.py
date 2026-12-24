@@ -40,9 +40,9 @@ class POSService:
             self.inventory_repo.tambah(Inventory(furniture.kode))
         return furniture
 
-    def daftar_furniture(self, termasuk_nonaktif=False):
+    def daftar_furniture(self):
         with self._akses():
-            return self.furniture_repo.semua(termasuk_nonaktif)
+            return self.furniture_repo.semua()
 
     def cari_furniture(self, kode):
         with self._akses():
@@ -58,26 +58,9 @@ class POSService:
         kode = self._kode(kode)
         with self._akses(tulis=True):
             self.furniture_repo.cari(kode)
-            inventory = self.inventory_repo.cari(kode)
-            if inventory.stok or self.furniture_repo.memiliki_riwayat(kode):
-                raise ValidasiError('Produk memiliki stok atau riwayat. Gunakan nonaktifkan produk.')
             self.inventory_repo.hapus(kode)
             self.furniture_repo.hapus(kode)
 
-    def _ubah_status(self, kode, aktif):
-        with self._akses(tulis=True):
-            furniture = self.furniture_repo.cari(self._kode(kode))
-            if aktif:
-                furniture.aktifkan()
-            else:
-                furniture.nonaktifkan()
-            self.furniture_repo.ubah(furniture)
-
-    def nonaktifkan_furniture(self, kode):
-        self._ubah_status(kode, False)
-
-    def aktifkan_furniture(self, kode):
-        self._ubah_status(kode, True)
 
     def lihat_stok(self):
         with self._akses():
@@ -114,7 +97,6 @@ class POSService:
         with self._akses():
             if kode:
                 kode = self._kode(kode)
-                self.furniture_repo.cari(kode)
             return self.inventory_repo.riwayat_mutasi(kode)
 
     def buat_penjualan(self):
@@ -122,8 +104,6 @@ class POSService:
 
     def _pastikan_bisa_dijual(self, kode, jumlah):
         furniture = self.furniture_repo.cari(kode)
-        if not furniture.aktif:
-            raise ValidasiError(f'Produk {kode} nonaktif.')
         stok = self.inventory_repo.cari(kode).stok
         if jumlah > stok:
             raise StokTidakCukupError(f'Stok {kode} hanya {stok}; diminta {jumlah}.')
